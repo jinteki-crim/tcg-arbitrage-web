@@ -77,6 +77,9 @@ function marketBadge(diff, title = "") {
   return `<span class="mk ${cls}" title="${esc(title)}">${text}</span>`;
 }
 
+/** Link ke situs luar (tab baru); teks biasa bila tidak ada URL. */
+const ext = (url, text, title = "") => (/^https?:\/\//.test(url || "") ? `<a class="ext" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(title)}">${esc(text)} ↗</a>` : esc(text));
+
 let MARKET = null, mShown = 100, mSort = { key: "diff", dir: 1 };
 async function loadMarket(force = false) {
   if (!MARKET || force) {
@@ -102,10 +105,10 @@ function renderMarket() {
   $("#mTable tbody").innerHTML = rows.slice(0, mShown).map(({ o, p, country }, i) => `<tr data-i="${i}">
     <td>${o.image ? `<img class="thumb" loading="lazy" src="${esc(o.image)}" alt="">` : ""}</td>
     <td><div class="title" title="${esc(o.title)}">${esc(o.title)}</div><div class="badges"><span class="badge">${GAME_NAME[o.game]}</span><span class="badge">${LANG_NAME[o.lang] || o.lang}</span><span class="badge">${esc(o.code)}</span>${o.variant !== "normal" ? `<span class="badge">${esc(o.variant)}</span>` : ""}</div></td>
-    <td class="num" title="${esc(o.ref.label)}">${idr(o.ref.idr)}<div class="muted">${esc(o.ref.ref)} · ${money(o.ref.price, o.ref.currency)}</div></td>
-    <td class="num">${idr(p.idr)}<div class="muted"><span class="dot" style="--c:var(--c-${country})"></span>${esc(p.source)}</div></td>
+    <td class="num" title="${esc(o.ref.label)}">${idr(o.ref.idr)}<div class="muted">${money(o.ref.price, o.ref.currency)}</div><div>${ext(o.ref.url, o.ref.ref, `Buka acuan: ${o.ref.label}`)}</div></td>
+    <td class="num">${idr(p.idr)}<div class="muted"><span class="dot" style="--c:var(--c-${country})"></span>${ext(p.url, p.source, "Buka halaman toko")}</div></td>
     <td>${marketBadge(p.diff)}${FAR(p.diff) ? '<div class="badge warn">⚠ cek</div>' : ""}</td>
-    ${COUNTRIES.map((k) => { const x = o.prices[k]; return x ? `<td class="num cc ${x.diff <= -0.5 ? "mk-below" : x.diff >= 0.5 ? "mk-above" : ""}" title="${esc(x.source)}">${idrShort(x.idr)}<div>${x.diff > 0 ? "+" : ""}${Math.round(x.diff).toLocaleString("id-ID")}%</div></td>` : '<td class="num cc">–</td>'; }).join("")}
+    ${COUNTRIES.map((k) => { const x = o.prices[k]; return x ? `<td class="num cc ${x.diff <= -0.5 ? "mk-below" : x.diff >= 0.5 ? "mk-above" : ""}" title="${esc(x.source)}">${/^https?:/.test(x.url || "") ? `<a class="plain" href="${esc(x.url)}" target="_blank" rel="noopener">${idrShort(x.idr)}</a>` : idrShort(x.idr)}<div>${x.diff > 0 ? "+" : ""}${Math.round(x.diff).toLocaleString("id-ID")}%</div></td>` : '<td class="num cc">–</td>'; }).join("")}
   </tr>`).join("");
   $("#mTable tbody")._rows = rows;
   $("#mEmpty").classList.toggle("hidden", rows.length > 0);
@@ -125,6 +128,7 @@ $$("#mTable th[data-msort]").forEach((th) => th.addEventListener("click", () => 
   renderMarket();
 }));
 $("#mTable tbody").addEventListener("click", (e) => {
+  if (e.target.closest("a")) return; // link dibuka biasa, tanpa membuka detail
   const tr = e.target.closest("tr");
   if (tr) openDetail({ ...$("#mTable tbody")._rows[Number(tr.dataset.i)].o, type: "single" });
 });
