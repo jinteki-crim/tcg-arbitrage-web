@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TCG Arbitrase Asia</title>
+  <link rel="stylesheet" href="style.css" />
+  <meta name="robots" content="noindex" />
+  <style>[data-tab="fb"], [data-tab="settings"], .actions, [data-run] { display: none !important; }</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>TCG Arbitrase Asia</h1>
+      <span class="muted" id="lastRun">Belum ada data</span>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="opps" role="tab">Peluang</button>
+      <button class="tab" data-tab="fb" role="tab">Lelang FB</button>
+      <button class="tab" data-tab="sources" role="tab">Sumber</button>
+      <button class="tab" data-tab="settings" role="tab">Pengaturan</button>
+    </nav>
+    <div class="actions">
+      <a class="btn ghost" href="/api/export.csv">Unduh CSV</a>
+      <button class="btn ghost" id="btnSheets">Ekspor ke Sheets</button>
+      <button class="btn primary" id="btnScrape">Scrape sekarang</button>
+    </div>
+  </header>
+
+  <div id="progress" class="progress hidden">
+    <div class="progress-head"><strong id="progressTitle">Scraping…</strong><button class="link" id="toggleLog">Lihat log</button></div>
+    <pre id="logBox" class="log hidden"></pre>
+  </div>
+
+  <main>
+    <!-- PELUANG -->
+    <section id="tab-opps" class="tabpane">
+      <div class="tiles" id="tiles"></div>
+      <div class="rates muted" id="rates"></div>
+
+      <div class="filters">
+        <div class="seg" role="radiogroup" aria-label="Arah arbitrase">
+          <label><input type="radio" name="fDir" value="import" checked /> Impor: beli di luar → jual di ID</label>
+          <label><input type="radio" name="fDir" value="export" /> Ekspor: beli di ID → jual ke luar</label>
+        </div>
+        <input type="search" id="fSearch" placeholder="Cari nama / kode (mis. OP05-119)" />
+        <select id="fGame">
+          <option value="">Semua game</option>
+          <option value="pokemon">Pokémon</option>
+          <option value="onepiece">One Piece</option>
+          <option value="yugioh">Yu-Gi-Oh!</option>
+          <option value="mtg">Magic: The Gathering</option>
+          <option value="riftbound">Riftbound</option>
+        </select>
+        <select id="fType">
+          <option value="">Semua tipe</option>
+          <option value="single">Single</option>
+          <option value="graded">Graded</option>
+          <option value="sealed">Sealed</option>
+        </select>
+        <select id="fLang">
+          <option value="">Semua bahasa</option>
+          <option value="ja">Jepang</option>
+          <option value="en">Inggris</option>
+          <option value="zh">Mandarin Tradisional</option>
+          <option value="zhs">Mandarin Sederhana</option>
+          <option value="ko">Korea</option>
+          <option value="id">Indonesia</option>
+        </select>
+        <select id="fCountry">
+          <option value="" id="fCountryAll">Beli dari mana saja</option>
+          <option value="JP">Jepang</option>
+          <option value="HK">Hong Kong</option>
+          <option value="SG">Singapura</option>
+          <option value="MY">Malaysia</option>
+        </select>
+        <select id="fBasis">
+          <option value="">Semua pembanding</option>
+          <option value="ID">vs harga toko Indonesia</option>
+          <option value="Asia">vs median Asia</option>
+        </select>
+        <label class="inline">Margin ≥ <input type="number" id="fMargin" value="15" step="5" /> %</label>
+        <label class="inline">Harga ≥ Rp <input type="number" id="fMinPrice" value="50000" step="50000" /></label>
+        <label class="inline"><input type="checkbox" id="fSuspect" /> Tampilkan yang perlu dicek</label>
+        <label class="inline"><input type="checkbox" id="fSoldOut" /> Tampilkan sold out</label>
+      </div>
+
+      <div class="tablewrap">
+        <table class="grid" id="oppTable">
+          <thead>
+            <tr>
+              <th></th>
+              <th data-sort="title">Kartu / produk</th>
+              <th data-sort="buy">Beli di</th>
+              <th data-sort="landed" class="num" id="thLanded">Modal sampai ID</th>
+              <th data-sort="sellRef" class="num">Harga jual ref</th>
+              <th data-sort="profit" class="num">Profit</th>
+              <th data-sort="marginPct" class="num">Margin</th>
+              <th class="num cc"><span class="dot" style="--c:var(--c-JP)"></span>JP</th>
+              <th class="num cc"><span class="dot" style="--c:var(--c-HK)"></span>HK</th>
+              <th class="num cc"><span class="dot" style="--c:var(--c-SG)"></span>SG</th>
+              <th class="num cc"><span class="dot" style="--c:var(--c-MY)"></span>MY</th>
+              <th class="num cc"><span class="dot" style="--c:var(--c-ID)"></span>ID</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty hidden" id="emptyOpps">Belum ada peluang yang cocok dengan filter. Coba turunkan margin minimum.</div>
+      </div>
+      <div class="more"><button class="btn ghost hidden" id="btnMore">Tampilkan lebih banyak</button><span class="muted" id="countInfo"></span></div>
+      <p class="muted note">
+        <span id="noteExport" class="hidden"><strong>Ekspor:</strong> "Modal + kirim" = harga beli termurah di Indonesia + ongkir ke negara tujuan. Harga jual = harga toko termurah di negara tujuan × persentase jual, dipotong fee (atur di Pengaturan → Ekspor). Negara tujuan dipilih otomatis yang hasil bersihnya paling besar. Harga lelang FB tidak dipakai sebagai harga beli (sudah terjual).<br></span>
+        "Modal sampai ID" = harga beli + perkiraan ongkir + bea masuk &amp; PPN (atur di tab Pengaturan).
+        "vs harga toko Indonesia" memakai harga termurah di Tokopedia/Toco/toko ID (setelah membuang harga di bawah 40% median, yang biasanya salah input), dikurangi fee jual; "vs median Asia" dipakai bila kartu belum dijual toko ID yang dipantau.
+        Harga toko adalah harga <em>jual</em> toko, bukan harga transaksi.
+      </p>
+    </section>
+
+    <!-- LELANG FB -->
+    <section id="tab-fb" class="tabpane hidden">
+      <div class="fbgrid">
+        <div class="card">
+          <h3>Tempel postingan lelang</h3>
+          <p class="muted">Buka postingan di Facebook, salin teks postingan (dan komentar tawaran bila perlu), lalu tempel di sini. Satu kartu per baris dengan kodenya (mis. <code>OP05-119 Luffy SEC SB 500k BIN 1.5jt</code>) paling mudah diurai. Komentar berisi angka saja (<code>1100</code>, <code>+50</code>, <code>1.3jt</code>) dihitung sebagai tawaran untuk kartu di atasnya.</p>
+          <textarea id="fbText" rows="12" placeholder="LELANG ONE PIECE JP&#10;1. OP05-119 Luffy SEC Parallel SB 500k BIN 1.5jt&#10;2. OP13-120 Sabo SP closed 1,2jt"></textarea>
+          <div class="fbmeta">
+            <label>Link postingan (opsional) <input type="url" id="fbUrl" placeholder="https://www.facebook.com/groups/…" /></label>
+            <label>Tanggal lelang <input type="date" id="fbDate" /></label>
+          </div>
+          <div class="formactions"><button class="btn primary" id="fbParse">Urai teks</button><span class="muted" id="fbMsg"></span></div>
+        </div>
+        <div class="card">
+          <h3>Pratinjau — cek &amp; perbaiki sebelum disimpan</h3>
+          <div class="tablewrap">
+            <table class="grid compact" id="fbPreview">
+              <thead><tr><th></th><th>Teks</th><th>Game</th><th>Tipe</th><th>Bahasa</th><th>Kode</th><th>Varian</th><th class="num">Harga (Rp)</th><th>Dasar harga</th></tr></thead>
+              <tbody></tbody>
+            </table>
+            <div class="empty" id="fbEmpty">Belum ada yang diurai.</div>
+          </div>
+          <div class="formactions"><button class="btn primary" id="fbSave" disabled>Simpan yang dicentang</button></div>
+          <p class="muted">Harga disimpan sebagai harga pasar Indonesia (sumber "Lelang FB") dan ikut dibandingkan dengan harga luar negeri selama 30 hari sejak tanggal lelang. "Harga akhir" dan "bid tertinggi" paling mencerminkan harga pasar; BIN/SB adalah harga yang diminta penjual.</p>
+        </div>
+      </div>
+      <h3>Data lelang tersimpan</h3>
+      <div class="tablewrap">
+        <table class="grid compact" id="fbSaved">
+          <thead><tr><th>Tanggal</th><th>Teks</th><th>Kunci kartu</th><th class="num">Harga</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SUMBER -->
+    <section id="tab-sources" class="tabpane hidden">
+      <div class="tablewrap">
+        <table class="grid" id="srcTable">
+          <thead><tr><th>Sumber</th><th>Negara</th><th>Status</th><th class="num">Listing</th><th class="num">Bisa dicocokkan</th><th>Terakhir</th><th>Catatan</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- PENGATURAN -->
+    <section id="tab-settings" class="tabpane hidden">
+      <form id="settingsForm" class="settings">
+        <fieldset>
+          <legend>Ongkir per item (IDR)</legend>
+          <table class="grid compact" id="shipTable"></table>
+        </fieldset>
+        <fieldset>
+          <legend>Pajak impor</legend>
+          <label>Mode
+            <select name="importTax.mode">
+              <option value="kiriman">Barang kiriman (kurir/forwarder)</option>
+              <option value="jastip">Dibawa sendiri / jastip (bebas s.d. batas)</option>
+            </select>
+          </label>
+          <label>Bea masuk % <input type="number" step="0.1" name="importTax.dutyPct" /></label>
+          <label>PPN % <input type="number" step="0.1" name="importTax.vatPct" /></label>
+          <label>PPh % <input type="number" step="0.1" name="importTax.incomeTaxPct" /></label>
+          <label>Ambang bebas bea (USD) <input type="number" step="1" name="importTax.deMinimisUsd" /></label>
+          <label>Batas bawaan pribadi (USD) <input type="number" step="10" name="importTax.personalAllowanceUsd" /></label>
+          <p class="muted">Tarif bawaan mengikuti aturan barang kiriman (PMK 199/2019 dan perubahannya). Cek ulang di situs Bea Cukai sebelum dipakai untuk keputusan besar.</p>
+        </fieldset>
+        <fieldset>
+          <legend>Penjualan &amp; ambang peluang</legend>
+          <label>Fee jual % <input type="number" step="0.5" name="sell.feePct" /></label>
+          <label>Margin minimum % <input type="number" step="1" name="opportunity.minMarginPct" /></label>
+          <label>Profit minimum (IDR) <input type="number" step="5000" name="opportunity.minProfitIdr" /></label>
+          <label>Scrape otomatis tiap … jam (0 = mati, butuh restart server) <input type="number" step="1" name="scheduleHours" /></label>
+        </fieldset>
+        <fieldset class="wide">
+          <legend>Ekspor (beli di Indonesia, jual ke luar negeri)</legend>
+          <label>Harga jual vs toko termurah di negara tujuan % <input type="number" step="1" name="export.sellPctOfAsk" /></label>
+          <label>Fee jual di luar negeri % <input type="number" step="0.5" name="export.feePct" /></label>
+          <p class="muted">Ongkir per item dari Indonesia ke negara tujuan (IDR):</p>
+          <table class="grid compact" id="exShipTable"></table>
+        </fieldset>
+        <fieldset>
+          <legend>Google Sheets</legend>
+          <label>Spreadsheet ID <input type="text" name="googleSheets.spreadsheetId" placeholder="ID dari URL docs.google.com/spreadsheets/d/<ID>/edit" /></label>
+          <label class="check"><input type="checkbox" name="googleSheets.autoExportAfterScrape" /> Ekspor otomatis setiap selesai scrape</label>
+        </fieldset>
+        <fieldset>
+          <legend>Watchlist</legend>
+          <label>Hareruya MTG — satu nama kartu per baris <textarea id="wlHareruya" rows="4"></textarea></label>
+          <label>Magi — satu URL produk per baris <textarea id="wlMagi" rows="4" placeholder="https://magi.camp/products/…"></textarea></label>
+          <label>SNKRDUNK — satu URL produk per baris (butuh Playwright) <textarea id="wlSnkr" rows="4"></textarea></label>
+        </fieldset>
+        <div class="formactions"><button class="btn primary" type="submit">Simpan</button><span class="muted" id="saveMsg"></span></div>
+      </form>
+    </section>
+  </main>
+
+  <!-- DETAIL -->
+  <dialog id="detail">
+    <div class="dlg-head">
+      <div><h2 id="dTitle"></h2><div class="muted" id="dKey"></div></div>
+      <button class="btn ghost" id="dClose" aria-label="Tutup">Tutup</button>
+    </div>
+    <div class="legend" id="dLegend"></div>
+    <div class="chartwrap" id="dChart"></div>
+    <h3>Semua listing</h3>
+    <div class="tablewrap">
+      <table class="grid compact" id="dTable">
+        <thead><tr><th>Sumber</th><th>Negara</th><th>Judul</th><th class="num">Harga asli</th><th class="num">IDR</th><th class="num">Ongkir + pajak</th><th class="num">Modal sampai ID</th><th>Stok</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script src="static.js"></script>
+  <script src="app.js" type="module"></script>
+</body>
+</html>
