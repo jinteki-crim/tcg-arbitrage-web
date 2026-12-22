@@ -16,6 +16,7 @@
     </div>
     <nav class="tabs" role="tablist">
       <button class="tab active" data-tab="opps" role="tab">Peluang</button>
+      <button class="tab" data-tab="market" role="tab">Acuan Market</button>
       <button class="tab" data-tab="fb" role="tab">Lelang FB</button>
       <button class="tab" data-tab="sources" role="tab">Sumber</button>
       <button class="tab" data-tab="settings" role="tab">Pengaturan</button>
@@ -113,6 +114,57 @@
         "Modal sampai ID" = harga beli + perkiraan ongkir + bea masuk &amp; PPN (atur di tab Pengaturan).
         "vs harga toko Indonesia" memakai harga termurah di Tokopedia/Toco/toko ID (setelah membuang harga di bawah 40% median, yang biasanya salah input), dikurangi fee jual; "vs median Asia" dipakai bila kartu belum dijual toko ID yang dipantau.
         Harga toko adalah harga <em>jual</em> toko, bukan harga transaksi.
+      </p>
+    </section>
+
+    <!-- ACUAN MARKET -->
+    <section id="tab-market" class="tabpane hidden">
+      <p class="muted">Tabel ini hanya untuk mengecek apakah harga toko di atas atau di bawah harga market. Tidak memengaruhi hitungan peluang.</p>
+      <div class="filters">
+        <input type="search" id="mSearch" placeholder="Cari nama / kode" />
+        <select id="mGame">
+          <option value="">Semua game</option>
+          <option value="pokemon">Pokémon</option>
+          <option value="onepiece">One Piece</option>
+          <option value="yugioh">Yu-Gi-Oh!</option>
+          <option value="mtg">Magic: The Gathering</option>
+          <option value="riftbound">Riftbound</option>
+        </select>
+        <select id="mCountry">
+          <option value="">Harga termurah di mana saja</option>
+          <option value="ID">Harga di Indonesia</option>
+          <option value="JP">Harga di Jepang</option>
+          <option value="HK">Harga di Hong Kong</option>
+          <option value="SG">Harga di Singapura</option>
+          <option value="MY">Harga di Malaysia</option>
+        </select>
+        <select id="mStatus">
+          <option value="">Above &amp; below</option>
+          <option value="below">Below market</option>
+          <option value="above">Above market</option>
+        </select>
+        <label class="inline">Acuan ≥ Rp <input type="number" id="mMin" value="50000" step="50000" /></label>
+      </div>
+      <div class="tablewrap">
+        <table class="grid" id="mTable">
+          <thead><tr>
+            <th></th><th data-msort="title">Kartu</th><th data-msort="ref" class="num">Acuan market</th>
+            <th data-msort="price" class="num">Harga toko</th><th data-msort="diff">Status</th>
+            <th class="num cc"><span class="dot" style="--c:var(--c-JP)"></span>JP</th>
+            <th class="num cc"><span class="dot" style="--c:var(--c-HK)"></span>HK</th>
+            <th class="num cc"><span class="dot" style="--c:var(--c-SG)"></span>SG</th>
+            <th class="num cc"><span class="dot" style="--c:var(--c-MY)"></span>MY</th>
+            <th class="num cc"><span class="dot" style="--c:var(--c-ID)"></span>ID</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty hidden" id="mEmpty">Tidak ada kartu yang cocok dengan filter.</div>
+      </div>
+      <div class="more"><button class="btn ghost hidden" id="mMore">Tampilkan lebih banyak</button><span class="muted" id="mCount"></span></div>
+      <p class="muted note">
+        Acuan: <strong>MTG</strong> = Card Kingdom · <strong>Riftbound</strong> &amp; <strong>Pokémon Inggris</strong> = TCGplayer (market price) · <strong>One Piece</strong>, <strong>Yu-Gi-Oh!</strong> &amp; <strong>Pokémon Jepang</strong> = Yuyutei.
+        Harga toko belum termasuk ongkir dan pajak. Hanya kartu satuan non-graded dalam bahasa yang sama dengan acuannya. MTG dibandingkan per nama &amp; versi, jadi acuannya cetakan termurah di Card Kingdom.
+        "⚠ cek" = selisih sangat jauh, biasanya karena versi atau kondisi berbeda.
       </p>
     </section>
 
@@ -219,12 +271,13 @@
       <div><h2 id="dTitle"></h2><div class="muted" id="dKey"></div></div>
       <button class="btn ghost" id="dClose" aria-label="Tutup">Tutup</button>
     </div>
+    <div id="dMarket" class="muted"></div>
     <div class="legend" id="dLegend"></div>
     <div class="chartwrap" id="dChart"></div>
     <h3>Semua listing</h3>
     <div class="tablewrap">
       <table class="grid compact" id="dTable">
-        <thead><tr><th>Sumber</th><th>Negara</th><th>Judul</th><th class="num">Harga asli</th><th class="num">IDR</th><th class="num">Ongkir + pajak</th><th class="num">Modal sampai ID</th><th>Stok</th></tr></thead>
+        <thead><tr><th>Sumber</th><th>Negara</th><th>Judul</th><th class="num">Harga asli</th><th class="num">IDR</th><th>vs market</th><th class="num">Ongkir + pajak</th><th class="num">Modal sampai ID</th><th>Stok</th></tr></thead>
         <tbody></tbody>
       </table>
     </div>

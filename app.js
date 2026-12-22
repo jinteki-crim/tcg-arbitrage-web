@@ -46,6 +46,7 @@ $$(".tab").forEach((b) =>
     if (b.dataset.tab === "sources") loadSources();
     if (b.dataset.tab === "settings") loadSettings();
     if (b.dataset.tab === "fb") loadFbSaved();
+    if (b.dataset.tab === "market") loadMarket();
   })
 );
 
@@ -66,6 +67,67 @@ async function loadSummary() {
   $("#rates").textContent = `Kurs: 1 JPY = Rp${r.JPY?.toFixed(1)} · 1 HKD = Rp${Math.round(r.HKD)} · 1 SGD = Rp${Math.round(r.SGD)} · 1 MYR = Rp${Math.round(r.MYR)} · 1 USD = Rp${Math.round(r.USD)}`;
   $("#fMargin").placeholder = s.thresholds.minMarginPct;
 }
+
+/* ---------- Status terhadap acuan market ---------- */
+const FAR = (d) => d > 500 || d < -85; // selisih tidak wajar: kemungkinan beda versi/kondisi
+function marketBadge(diff, title = "") {
+  if (diff == null) return "";
+  const pct = Math.abs(diff).toLocaleString("id-ID", { maximumFractionDigits: 0 }) + "%";
+  const [cls, text] = Math.abs(diff) < 0.5 ? ["same", "= market"] : diff < 0 ? ["below", `▼ Below market ${pct}`] : ["above", `▲ Above market ${pct}`];
+  return `<span class="mk ${cls}" title="${esc(title)}">${text}</span>`;
+}
+
+let MARKET = null, mShown = 100, mSort = { key: "diff", dir: 1 };
+async function loadMarket(force = false) {
+  if (!MARKET || force) {
+    $("#mCount").textContent = "Memuat…";
+    MARKET = await api("/api/market");
+  }
+  renderMarket();
+}
+function renderMarket() {
+  if (!MARKET) return;
+  const q = $("#mSearch").value.trim().toLowerCase(), g = $("#mGame").value, c = $("#mCountry").value, st = $("#mStatus").value, min = Number($("#mMin").value || 0);
+  const rows = [];
+  for (const o of MARKET) {
+    if ((g && o.game !== g) || o.ref.idr < min || (q && !o.title.toLowerCase().includes(q) && !o.code.toLowerCase().includes(q) && !o.ref.label.toLowerCase().includes(q))) continue;
+    const country = c || Object.keys(o.prices).reduce((a, b) => (o.prices[b].idr < o.prices[a].idr ? b : a));
+    const p = o.prices[country];
+    if (!p || (st === "below" && !(p.diff <= -0.5)) || (st === "above" && !(p.diff >= 0.5))) continue;
+    rows.push({ o, p, country });
+  }
+  const val = (r) => ({ title: r.o.title, ref: r.o.ref.idr, price: r.p.idr, diff: r.p.diff })[mSort.key];
+  // Selisih tidak wajar selalu di bawah saat diurutkan per status, supaya tidak menutupi yang masuk akal.
+  rows.sort((a, b) => (mSort.key === "diff" && FAR(a.p.diff) - FAR(b.p.diff)) || (typeof val(a) === "string" ? val(a).localeCompare(val(b)) : val(a) - val(b)) * mSort.dir);
+  $("#mTable tbody").innerHTML = rows.slice(0, mShown).map(({ o, p, country }, i) => `<tr data-i="${i}">
+    <td>${o.image ? `<img class="thumb" loading="lazy" src="${esc(o.image)}" alt="">` : ""}</td>
+    <td><div class="title" title="${esc(o.title)}">${esc(o.title)}</div><div class="badges"><span class="badge">${GAME_NAME[o.game]}</span><span class="badge">${LANG_NAME[o.lang] || o.lang}</span><span class="badge">${esc(o.code)}</span>${o.variant !== "normal" ? `<span class="badge">${esc(o.variant)}</span>` : ""}</div></td>
+    <td class="num" title="${esc(o.ref.label)}">${idr(o.ref.idr)}<div class="muted">${esc(o.ref.ref)} · ${money(o.ref.price, o.ref.currency)}</div></td>
+    <td class="num">${idr(p.idr)}<div class="muted"><span class="dot" style="--c:var(--c-${country})"></span>${esc(p.source)}</div></td>
+    <td>${marketBadge(p.diff)}${FAR(p.diff) ? '<div class="badge warn">⚠ cek</div>' : ""}</td>
+    ${COUNTRIES.map((k) => { const x = o.prices[k]; return x ? `<td class="num cc ${x.diff <= -0.5 ? "mk-below" : x.diff >= 0.5 ? "mk-above" : ""}" title="${esc(x.source)}">${idrShort(x.idr)}<div>${x.diff > 0 ? "+" : ""}${Math.round(x.diff).toLocaleString("id-ID")}%</div></td>` : '<td class="num cc">–</td>'; }).join("")}
+  </tr>`).join("");
+  $("#mTable tbody")._rows = rows;
+  $("#mEmpty").classList.toggle("hidden", rows.length > 0);
+  $("#mMore").classList.toggle("hidden", rows.length <= mShown);
+  const below = rows.filter((r) => r.p.diff <= -0.5).length, above = rows.filter((r) => r.p.diff >= 0.5).length;
+  $("#mCount").textContent = rows.length ? `Menampilkan ${Math.min(mShown, rows.length).toLocaleString("id-ID")} dari ${rows.length.toLocaleString("id-ID")} kartu · ${below.toLocaleString("id-ID")} below · ${above.toLocaleString("id-ID")} above` : "";
+  $$("#mTable th[data-msort]").forEach((th) => {
+    th.classList.toggle("sorted", th.dataset.msort === mSort.key);
+    th.classList.toggle("asc", th.dataset.msort === mSort.key && mSort.dir === 1);
+  });
+}
+["#mSearch", "#mGame", "#mCountry", "#mStatus", "#mMin"].forEach((s) => $(s).addEventListener("input", () => { mShown = 100; renderMarket(); }));
+$("#mMore").addEventListener("click", () => { mShown += 200; renderMarket(); });
+$$("#mTable th[data-msort]").forEach((th) => th.addEventListener("click", () => {
+  const k = th.dataset.msort;
+  mSort = { key: k, dir: mSort.key === k ? -mSort.dir : k === "title" || k === "diff" ? 1 : -1 };
+  renderMarket();
+}));
+$("#mTable tbody").addEventListener("click", (e) => {
+  const tr = e.target.closest("tr");
+  if (tr) openDetail({ ...$("#mTable tbody")._rows[Number(tr.dataset.i)].o, type: "single" });
+});
 
 /* ---------- Tabel peluang ---------- */
 let OPPS = [];
@@ -130,7 +192,7 @@ function render() {
         <td><div class="title" title="${esc(o.title)}">${esc(o.title)}</div>
           <div class="badges"><span class="badge">${GAME_NAME[o.game] || o.game}</span><span class="badge">${TYPE_NAME[o.type] || o.type}</span>
           <span class="badge">${LANG_NAME[o.lang] || o.lang}</span><span class="badge">${esc(o.code)}</span>${o.variant !== "normal" ? `<span class="badge">${esc(o.variant)}</span>` : ""}${o.suspect ? `<span class="badge warn">⚠ perlu dicek</span>` : ""}${o.soldOut ? `<span class="badge soldout" title="${esc(soldOutNote(o))}">sold out</span>` : ""}</div></td>
-        <td><span class="dot" style="--c:var(--c-${o.buy.country})"></span>${esc(o.buy.source)}<div class="muted">${money(o.buy.price, o.buy.currency)}</div></td>
+        <td><span class="dot" style="--c:var(--c-${o.buy.country})"></span>${esc(o.buy.source)}<div class="muted">${money(o.buy.price, o.buy.currency)}</div>${o.market ? marketBadge(o.market.diff, `Acuan ${o.market.ref}: ${idr(o.market.idr)}`) : ""}</td>
         <td class="num">${idr(o.buy.landed)}</td>
         <td class="num">${idr(o.sellRef)}<div class="muted">${o.direction === "export" ? `<span class="dot" style="--c:var(--c-${o.sell.country})"></span>${o.sell.country} · ${esc(o.sell.source)}${o.soldOut ? " · habis" : ""}` : o.basis === "ID" ? `ID · ${o.idListings} listing${o.soldOut ? " habis" : ""}` : "median Asia"}</div></td>
         <td class="num ${pos ? "pos" : "neg"}">${pos ? "▲" : "▼"} ${idrShort(Math.abs(o.profit))}</td>
@@ -178,14 +240,17 @@ async function openDetail(o) {
   $("#dKey").textContent = `${GAME_NAME[o.game]} · ${TYPE_NAME[o.type]} · bahasa ${LANG_NAME[o.lang] || o.lang} · ${o.code}${o.variant !== "normal" ? " · " + o.variant : ""}`;
   $("#dChart").innerHTML = '<div class="nodata">Memuat…</div>';
   $("#dTable tbody").innerHTML = "";
+  $("#dMarket").textContent = "";
   $("#detail").showModal();
   const d = await api("/api/group?key=" + encodeURIComponent(o.key));
+  const mk = d.market;
+  $("#dMarket").innerHTML = mk ? `Acuan market: <a href="${esc(mk.url)}" target="_blank" rel="noopener">${esc(mk.ref)}</a> ${money(mk.price, mk.currency)} = <strong>${idr(mk.idr)}</strong> (${esc(mk.label)})` : "Tidak ada acuan market untuk kartu ini.";
   $("#dTable tbody").innerHTML = d.listings
     .map(
       (l) => `<tr onclick="window.open('${esc(l.url)}','_blank')">
       <td>${esc(l.source)}</td><td><span class="dot" style="--c:var(--c-${l.country})"></span>${l.country}</td>
       <td><div class="title">${esc(l.title)}</div></td>
-      <td class="num">${money(l.price, l.currency)}</td><td class="num">${idr(l.price_idr)}</td>
+      <td class="num">${money(l.price, l.currency)}</td><td class="num">${idr(l.price_idr)}</td><td>${mk ? marketBadge((l.price_idr / mk.idr - 1) * 100) : "–"}</td>
       <td class="num">${idr((l.ship || 0) + (l.tax || 0))}</td><td class="num">${idr(l.landed)}</td>
       <td>${l.in_stock ? "Ada" : "Habis"}</td></tr>`
     )
@@ -426,7 +491,9 @@ $("#fbSaved").addEventListener("click", async (e) => {
 /* ---------- Mulai ---------- */
 async function refresh() {
   const srcVisible = !$("#tab-sources").classList.contains("hidden");
-  await Promise.all([loadSummary(), loadOpps(), srcVisible ? loadSources() : null]);
+  MARKET = null;
+  const mVisible = !$("#tab-market").classList.contains("hidden");
+  await Promise.all([loadSummary(), loadOpps(), srcVisible ? loadSources() : null, mVisible ? loadMarket() : null]);
 }
 refresh().catch((e) => toast("Gagal memuat: " + e.message));
 pollStatus();

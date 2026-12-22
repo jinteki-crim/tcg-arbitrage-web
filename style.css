@@ -98,9 +98,9 @@ main { padding: 20px 24px 40px; max-width: 1500px; margin: 0 auto; }
 table.grid { width: 100%; border-collapse: collapse; }
 .grid th, .grid td { padding: 8px 10px; border-bottom: 1px solid var(--grid); vertical-align: middle; }
 .grid th { position: sticky; top: 0; background: var(--surface-1); text-align: left; font-size: 12px; color: var(--text-secondary); font-weight: 600; white-space: nowrap; }
-.grid th[data-sort] { cursor: pointer; }
-.grid th[data-sort].sorted::after { content: " ▼"; font-size: 10px; }
-.grid th[data-sort].sorted.asc::after { content: " ▲"; }
+.grid th[data-sort], .grid th[data-msort] { cursor: pointer; }
+.grid th[data-sort].sorted::after, .grid th[data-msort].sorted::after { content: " ▼"; font-size: 10px; }
+.grid th[data-sort].sorted.asc::after, .grid th[data-msort].sorted.asc::after { content: " ▲"; }
 .grid tbody tr { cursor: pointer; }
 .grid tbody tr:hover { background: var(--surface-2); }
 .grid.compact td, .grid.compact th { padding: 6px 8px; }
@@ -190,3 +190,12 @@ dialog h3 { font-size: 14px; margin: 18px 0 8px; }
 #fbText { max-width: 100%; }
 .badge.soldout { background: transparent; border: 1px dashed var(--border); color: var(--text-secondary); }
 tr:has(.badge.soldout) td { opacity: 0.75; }
+
+/* Status terhadap acuan market */
+.mk { display: inline-block; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.mk.below, .mk-below div { color: var(--good-text); }
+.mk.above, .mk-above div { color: var(--bad-text); }
+.mk.same { color: var(--text-secondary); }
+#mTable td.cc div { font-size: 11px; font-weight: 400; }
+#dMarket { margin: 8px 0; }
+#mTable td.num, #mTable td.num .muted { white-space: nowrap; }
