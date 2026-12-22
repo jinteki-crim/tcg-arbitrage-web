@@ -55,6 +55,7 @@ body {
   padding: 12px 24px; background: var(--surface-1); border-bottom: 1px solid var(--border);
 }
 .brand h1 { font-size: 17px; margin: 0; }
+.brand h1 small { font-size: 13px; font-weight: 400; color: var(--text-secondary); }
 .brand span { font-size: 12px; }
 .tabs { display: flex; gap: 4px; }
 .tab {
