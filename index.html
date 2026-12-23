@@ -82,6 +82,12 @@
         </select>
         <label class="inline">Margin ≥ <input type="number" id="fMargin" value="15" step="5" /> %</label>
         <label class="inline">Harga ≥ Rp <input type="number" id="fMinPrice" value="50000" step="50000" /></label>
+        <select id="fImg" title="Hasil pencocokan foto listing dengan gambar kartu">
+          <option value="">Semua status gambar</option>
+          <option value="same">Gambar cocok</option>
+          <option value="nodiff">Sembunyikan gambar beda</option>
+          <option value="diff">Gambar beda</option>
+        </select>
         <label class="inline"><input type="checkbox" id="fSuspect" /> Tampilkan yang perlu dicek</label>
         <label class="inline"><input type="checkbox" id="fSoldOut" /> Tampilkan sold out</label>
       </div>
@@ -273,6 +279,7 @@
       <button class="btn ghost" id="dClose" aria-label="Tutup">Tutup</button>
     </div>
     <div id="dMarket" class="muted"></div>
+    <div id="dImg" class="muted"></div>
     <div class="legend" id="dLegend"></div>
     <div class="chartwrap" id="dChart"></div>
     <h3>Semua listing</h3>

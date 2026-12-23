@@ -202,3 +202,6 @@ tr:has(.badge.soldout) td { opacity: 0.75; }
 #mTable a.ext { font-size: 12px; white-space: nowrap; }
 #mTable a.plain { color: inherit; text-decoration: none; }
 #mTable a.plain:hover { text-decoration: underline; }
+
+.badge.imgok { color: var(--good-text); }
+#dImg { margin: 0 0 8px; }

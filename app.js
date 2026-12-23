@@ -68,6 +68,15 @@ async function loadSummary() {
   $("#fMargin").placeholder = s.thresholds.minMarginPct;
 }
 
+/* ---------- Pemeriksaan gambar ---------- */
+const IMG = {
+  same: ["imgok", "✓ gambar cocok", "Foto barang yang dibeli dan pembandingnya terbaca sebagai kartu yang sama"],
+  diff: ["warn", "✗ gambar beda", "Foto barang yang dibeli dan pembandingnya terbaca sebagai kartu/versi yang berbeda"],
+  unsure: ["", "? gambar tidak yakin", "Foto belum cukup jelas untuk dipastikan"],
+};
+const imgLabels = (m) => `Beli: ${m.buy || "tidak terbaca"} — Pembanding: ${m.sell || "tidak terbaca"}`;
+const imgBadge = (m) => (m ? `<span class="badge ${IMG[m.status][0]}" title="${esc(IMG[m.status][2] + ". " + imgLabels(m))}">${IMG[m.status][1]}</span>` : "");
+
 /* ---------- Status terhadap acuan market ---------- */
 const FAR = (d) => d > 500 || d < -85; // selisih tidak wajar: kemungkinan beda versi/kondisi
 function marketBadge(diff, title = "") {
@@ -153,12 +162,13 @@ function filtered() {
   const minP = Number($("#fMinPrice").value || 0);
   const showSuspect = $("#fSuspect").checked;
   const showSoldOut = $("#fSoldOut").checked;
+  const img = $("#fImg").value;
   const val = (o) =>
     ({ title: o.title, buy: (d === "export" ? o.sell.country : o.buy.country) + o.buy.source, landed: o.buy.landed, sellRef: o.sellRef, profit: o.profit, marginPct: o.marginPct })[sort.key];
   return OPPS.filter(
     (o) =>
       o.direction === d &&
-      (showSuspect || !o.suspect) && (showSoldOut || !o.soldOut) && (!g || o.game === g) && (!t || o.type === t) && (!l || o.lang === l) &&
+      (showSuspect || !o.suspect) && (!img || (img === "nodiff" ? o.img?.status !== "diff" : o.img?.status === img)) && (showSoldOut || !o.soldOut) && (!g || o.game === g) && (!t || o.type === t) && (!l || o.lang === l) &&
       (!c || (d === "export" ? o.sell.country : o.buy.country) === c) && (d === "export" || !b || o.basis === b) &&
       o.marginPct >= minM && o.buy.landed >= minP &&
       (!q || o.title.toLowerCase().includes(q) || o.code.toLowerCase().includes(q))
@@ -195,7 +205,7 @@ function render() {
         <td>${o.image ? `<img class="thumb" loading="lazy" src="${esc(o.image)}" alt="">` : ""}</td>
         <td><div class="title" title="${esc(o.title)}">${esc(o.title)}</div>
           <div class="badges"><span class="badge">${GAME_NAME[o.game] || o.game}</span><span class="badge">${TYPE_NAME[o.type] || o.type}</span>
-          <span class="badge">${LANG_NAME[o.lang] || o.lang}</span><span class="badge">${esc(o.code)}</span>${o.variant !== "normal" ? `<span class="badge">${esc(o.variant)}</span>` : ""}${o.suspect ? `<span class="badge warn">⚠ perlu dicek</span>` : ""}${o.soldOut ? `<span class="badge soldout" title="${esc(soldOutNote(o))}">sold out</span>` : ""}</div></td>
+          <span class="badge">${LANG_NAME[o.lang] || o.lang}</span><span class="badge">${esc(o.code)}</span>${o.variant !== "normal" ? `<span class="badge">${esc(o.variant)}</span>` : ""}${imgBadge(o.img)}${o.suspect ? `<span class="badge warn">⚠ perlu dicek</span>` : ""}${o.soldOut ? `<span class="badge soldout" title="${esc(soldOutNote(o))}">sold out</span>` : ""}</div></td>
         <td><span class="dot" style="--c:var(--c-${o.buy.country})"></span>${esc(o.buy.source)}<div class="muted">${money(o.buy.price, o.buy.currency)}</div>${o.market ? marketBadge(o.market.diff, `Acuan ${o.market.ref}: ${idr(o.market.idr)}`) : ""}</td>
         <td class="num">${idr(o.buy.landed)}</td>
         <td class="num">${idr(o.sellRef)}<div class="muted">${o.direction === "export" ? `<span class="dot" style="--c:var(--c-${o.sell.country})"></span>${o.sell.country} · ${esc(o.sell.source)}${o.soldOut ? " · habis" : ""}` : o.basis === "ID" ? `ID · ${o.idListings} listing${o.soldOut ? " habis" : ""}` : "median Asia"}</div></td>
@@ -216,7 +226,7 @@ function render() {
 }
 
 $$("[name=fDir]").forEach((r) => r.addEventListener("change", () => { shown = 100; render(); }));
-["#fSearch", "#fGame", "#fType", "#fLang", "#fCountry", "#fBasis", "#fMargin", "#fMinPrice", "#fSuspect", "#fSoldOut"].forEach((s) =>
+["#fSearch", "#fGame", "#fType", "#fLang", "#fCountry", "#fBasis", "#fMargin", "#fMinPrice", "#fImg", "#fSuspect", "#fSoldOut"].forEach((s) =>
   $(s).addEventListener("input", () => {
     shown = 100;
     render();
@@ -245,6 +255,7 @@ async function openDetail(o) {
   $("#dChart").innerHTML = '<div class="nodata">Memuat…</div>';
   $("#dTable tbody").innerHTML = "";
   $("#dMarket").textContent = "";
+  $("#dImg").innerHTML = o.img ? `${imgBadge(o.img)} ${esc(imgLabels(o.img))}` : "";
   $("#detail").showModal();
   const d = await api("/api/group?key=" + encodeURIComponent(o.key));
   const mk = d.market;
